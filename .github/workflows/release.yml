@@ -10,11 +10,13 @@
 #   tag          (push of that PR's merge commit) Tags the commit. The tag push, made with
 #                the app token so it triggers workflows, starts the caller's publish workflow.
 #
-# A release is due when upstream's major.minor moved (the version syncs to X.Y.0), or when
-# there is at least one commit since the last tag that Renovate did not author. Node-only
-# changes only ever bump the patch.
+# A release is due when upstream's major.minor moved (the version syncs to X.Y.0), when the
+# recorded upstream version differs from the one at the last tag in any other way, or when
+# there is at least one commit since the last tag that Renovate did not author. The last two
+# only ever bump the patch.
 #
-# The caller should set a concurrency group (cancel-in-progress: false).
+# The caller should set a concurrency group (cancel-in-progress: false, queue: max, so that a
+# later push cannot replace the pending run that tags a release).
 name: Release
 
 on:
@@ -39,6 +41,7 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
+      sha: ${{ steps.plan.outputs.sha }}
       is_release_commit: ${{ steps.plan.outputs.is_release_commit }}
       release: ${{ steps.plan.outputs.release }}
       version: ${{ steps.plan.outputs.version }}
@@ -89,6 +92,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           # A merged release PR is detected by its label, not the commit message, so an
           # edited merge title cannot break detection.
           LABELLED=$(gh api "repos/$GITHUB_REPOSITORY/commits/$(git rev-parse HEAD)/pulls" \
@@ -129,6 +133,14 @@ jobs:
             # Any commit since the last tag whose author is not Renovate.
             HUMAN=$(git log "$LAST_TAG"..HEAD --format='%ae' | grep -v -i 'renovate' | head -n 1 || true)
             [ -n "$HUMAN" ] && RELEASE=true
+            # An upstream patch, whoever bumped it. A tag without a package.json, or from before
+            # it recorded the upstream version, has nothing to compare with.
+            mkdir -p "$RUNNER_TEMP/last-release"
+            if git show "$LAST_TAG:package.json" > "$RUNNER_TEMP/last-release/package.json" 2>/dev/null \
+              && BEFORE=$(node "$CLI" tracked-upstream --cwd "$RUNNER_TEMP/last-release" 2>/dev/null) \
+              && [ "$BEFORE" != "$(node "$CLI" tracked-upstream)" ]; then
+              RELEASE=true
+            fi
           fi
           echo "Next version $VERSION ($KIND), last tag '$LAST_TAG', release=$RELEASE"
           echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
@@ -244,7 +256,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.sha }}
+          # What plan looked at: a manual run can be started from another branch.
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
 
       - name: Find the tooling commit this workflow was called at

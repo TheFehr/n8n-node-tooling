@@ -14,6 +14,8 @@
 //   next-version  Print the version the next release must carry. Offline: uses the
 //                 upstream version recorded in package.json. Exit 1 if the package is
 //                 already ahead of what upstream dictates.
+//   tracked-upstream
+//                 Print the upstream version recorded in package.json. Offline.
 //   verify        Offline: fail (exit 1) if the package version is out of sync with
 //                 the recorded upstream version, or the README has no versioning section.
 //                 --skip-version checks only the README: main is legitimately out of sync
@@ -180,6 +182,11 @@ async function main() {
       console.log(args.includes('--json') ? JSON.stringify(next) : next.version);
       return 0;
     }
+    case 'tracked-upstream': {
+      const { pkg, config } = load();
+      console.log(currentUpstream(pkg, config));
+      return 0;
+    }
     case 'verify': {
       const { pkg, config } = load();
       const upstream = currentUpstream(pkg, config);
@@ -214,7 +221,7 @@ async function main() {
       return 0;
     }
     default:
-      console.error('Usage: n8n-node-tooling <check|update|latest|files|next-version|verify|classify-failure> [--cwd <dir>]');
+      console.error('Usage: n8n-node-tooling <check|update|latest|files|next-version|tracked-upstream|verify|classify-failure> [--cwd <dir>]');
       return 2;
   }
 }
