@@ -133,11 +133,11 @@ jobs:
             # Any commit since the last tag whose author is not Renovate.
             HUMAN=$(git log "$LAST_TAG"..HEAD --format='%ae' | grep -v -i 'renovate' | head -n 1 || true)
             [ -n "$HUMAN" ] && RELEASE=true
-            # An upstream patch, whoever bumped it. A tag from before the package recorded
-            # its upstream version has nothing to compare with.
+            # An upstream patch, whoever bumped it. A tag without a package.json, or from before
+            # it recorded the upstream version, has nothing to compare with.
             mkdir -p "$RUNNER_TEMP/last-release"
-            git show "$LAST_TAG:package.json" > "$RUNNER_TEMP/last-release/package.json"
-            if BEFORE=$(node "$CLI" tracked-upstream --cwd "$RUNNER_TEMP/last-release" 2>/dev/null) \
+            if git show "$LAST_TAG:package.json" > "$RUNNER_TEMP/last-release/package.json" 2>/dev/null \
+              && BEFORE=$(node "$CLI" tracked-upstream --cwd "$RUNNER_TEMP/last-release" 2>/dev/null) \
               && [ "$BEFORE" != "$(node "$CLI" tracked-upstream)" ]; then
               RELEASE=true
             fi
