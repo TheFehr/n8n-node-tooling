@@ -74,6 +74,11 @@ test('next-version and verify work offline', () => {
   assert.equal(run(project({ version: '2.3.65' }), 'verify').status, 1);
 });
 
+test('tracked-upstream prints the recorded version and fails without a config', () => {
+  assert.equal(run(project(), 'tracked-upstream').stdout.trim(), '0.40.5');
+  assert.notEqual(run(project({ n8nNodeTooling: undefined }), 'tracked-upstream').status, 0);
+});
+
 test('verify fails without a Versioning section', () => {
   const dir = project();
   writeFileSync(join(dir, 'README.md'), '# x\n\n<!-- n8n-node-tooling:compatibility -->\nLast tested with n8n 2.44.2 and Example 0.40.5.\n<!-- /n8n-node-tooling:compatibility -->\n');
